@@ -70,9 +70,10 @@ class Prefs(context: Context) {
     var labels by mutableStateOf(p.getBoolean("labels", true))
     var dock by mutableStateOf(p.getStringSet("dock", emptySet())!!.toSet())
     var hidden by mutableStateOf(p.getStringSet("hidden", emptySet())!!.toSet())
+    var folder by mutableStateOf(p.getStringSet("folder", emptySet())!!.toSet())
     fun save() = p.edit().putInt("columns", columns).putFloat("size", iconSize)
         .putFloat("corner", corner).putBoolean("labels", labels)
-        .putStringSet("dock", dock).putStringSet("hidden", hidden).apply()
+        .putStringSet("dock", dock).putStringSet("hidden", hidden).putStringSet("folder", folder).apply()
 }
 
 fun Modifier.glass(radius: Dp) = clip(RoundedCornerShape(radius))
@@ -114,6 +115,11 @@ fun AppIcon(app: AppInfo, prefs: Prefs, showLabel: Boolean) {
             DropdownMenuItem({ Text(if (inDock) "Remove from dock" else "Pin to dock") }, {
                 if (inDock) prefs.dock -= app.key
                 else if (prefs.dock.size < 4) prefs.dock += app.key
+                prefs.save(); menu = false
+            })
+            val inFolder = app.key in prefs.folder
+            DropdownMenuItem({ Text(if (inFolder) "Remove from folder" else "Add to large folder") }, {
+                if (inFolder) prefs.folder -= app.key else prefs.folder += app.key
                 prefs.save(); menu = false
             })
             DropdownMenuItem({ Text("Hide app") }, { prefs.hidden += app.key; prefs.save(); menu = false })

@@ -93,6 +93,15 @@ fun ControlCenter(onClose: () -> Unit) {
         .pointerInput(Unit) { detectTapGestures { onClose() } }) {
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 48.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.width(256.dp).glass(32.dp).padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                fun media(code: Int) {
+                    audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+                    audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+                }
+                TextButton({ media(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) }) { Text("Prev", color = Color.White) }
+                TextButton({ media(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }) { Text("Play / pause", color = Color.White) }
+                TextButton({ media(android.view.KeyEvent.KEYCODE_MEDIA_NEXT) }) { Text("Next", color = Color.White) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Tile("Internet") { open(Settings.Panel.ACTION_INTERNET_CONNECTIVITY) }
                 Tile("Bluetooth") { open(Settings.ACTION_BLUETOOTH_SETTINGS) }

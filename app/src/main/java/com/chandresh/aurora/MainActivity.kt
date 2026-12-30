@@ -45,6 +45,7 @@ fun Launcher(homePresses: Int) {
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf(emptyList<AppInfo>()) }
     var control by remember { mutableStateOf(false) }
+    var folder by remember { mutableStateOf(false) }
     val drawer = remember { Animatable(0f) }
     val spec = spring<Float>(dampingRatio = 0.82f, stiffness = 320f)
     fun settle(open: Boolean) = scope.launch { drawer.animateTo(if (open) 1f else 0f, spec) }
@@ -53,10 +54,10 @@ fun Launcher(homePresses: Int) {
         val job = scope.launch { apps = withContext(Dispatchers.IO) { loadApps(context) } }
         onPauseOrDispose { job.cancel() }
     }
-    LaunchedEffect(homePresses) { control = false; settle(false) }
-    BackHandler { if (control) control = false else settle(false) }
+    LaunchedEffect(homePresses) { control = false; folder = false; settle(false) }
+    BackHandler { if (control) control = false else if (folder) folder = false else settle(false) }
 
-    val blur by animateDpAsState(if (control) 30.dp else 0.dp, label = "blur")
+    val blur by animateDpAsState(if (control || folder) 36.dp else 0.dp, label = "blur")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height = constraints.maxHeight.toFloat()
@@ -83,15 +84,15 @@ fun Launcher(homePresses: Int) {
                             scope.launch { drawer.snapTo((-total / (height * 0.6f)).coerceIn(0f, 1f)) }
                         }
                     }
-                    .systemBarsPadding().padding(20.dp),
+                    .systemBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Clock()
-                Spacer(Modifier.weight(1f))
-                val pinned = apps.filter { it.key in prefs.dock }
-                val dock = if (prefs.dock.isEmpty()) apps.take(4) else pinned
+                val visible = apps.filter { it.key !in prefs.hidden }
+                Home(visible.filter { it.key !in prefs.folder }, visible.filter { it.key in prefs.folder },
+                    prefs, Modifier.weight(1f)) { folder = true }
+                val dock = if (prefs.dock.isEmpty()) visible.take(4) else visible.filter { it.key in prefs.dock }
                 Row(
-                    Modifier.fillMaxWidth().glass(32.dp).padding(vertical = 14.dp),
+                    Modifier.fillMaxWidth().glass(36.dp).padding(vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) { dock.forEach { AppIcon(it, prefs, showLabel = false) } }
             }
@@ -104,6 +105,10 @@ fun Launcher(homePresses: Int) {
             },
             onClose = { settle(false) }
         )
+        AnimatedVisibility(folder, enter = fadeIn() + scaleIn(spring(0.7f, 350f), 0.5f),
+            exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
+            FolderView(apps.filter { it.key in prefs.folder && it.key !in prefs.hidden }, prefs) { folder = false }
+        }
         AnimatedVisibility(
             control,
             enter = fadeIn() + scaleIn(spring(0.7f, 350f), 0.6f, TransformOrigin(1f, 0f)),
@@ -112,13 +117,3 @@ fun Launcher(homePresses: Int) {
     }
 }
 
-@Composable
-fun Clock() {
-    var now by remember { mutableStateOf(Date()) }
-    LaunchedEffect(Unit) { while (true) { now = Date(); delay(1000) } }
-    Spacer(Modifier.height(48.dp))
-    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now),
-        fontSize = 88.sp, fontWeight = FontWeight.Thin, color = Color.White)
-    Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now),
-        fontSize = 16.sp, color = Color.White.copy(alpha = 0.85f))
-}
